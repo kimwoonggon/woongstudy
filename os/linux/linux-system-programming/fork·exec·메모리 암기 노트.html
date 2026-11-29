@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>fork·exec·메모리 암기 노트</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=Geist+Mono:wght@400;500&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: 시험 전에 펼쳐 보는 학습 노트, 정확하고 차분하게
+   IDEA 정밀 계측기의 눈금판처럼, 한 프로세스(PID 101)가 bash → execv.out → ls로 바뀌는 과정을 한 줄로 읽게 한다
+   PICTURE 첫 화면의 프로세스 상자 세 개: 위층(사용자 메모리)은 주황으로 바뀌고 아래층(커널 정보)은 그대로 이어진다
+   COLOUR 알루미늄 #e9eaec 바탕, 검정 잉크, 주황 #ff4f00 포인터 / 밤에는 #141517 바탕
+   TYPE Geist 700 제목 + Geist·Noto Sans KR 본문, Geist Mono 코드
+   LAYOUT 제목 아래 프로세스 그림 전체 폭, 그 아래 주제별 카드 두 열 / 600px 아래는 한 열로 쌓음 */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#ffffff,#1d1f23);--ink:light-dark(#141517,#e9eaec);--mute:light-dark(#555b66,#a3a8b2);--line:light-dark(#cfd2d7,#2e3137);--acc:#ff4f00;--acc-soft:light-dark(#fff0e8,#3a2116);--ok:light-dark(#e6efe9,#1c2a22);--okink:light-dark(#1f5c3a,#8fd1a8);--code:light-dark(#f4f5f6,#16181b)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Geist","Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:24px;line-height:1.2;letter-spacing:-.01em;margin:0 0 12px}
+h3{font-size:17px;margin:18px 0 6px}
+p{margin:0 0 10px}
+.lead{color:var(--mute);max-width:70ch;margin-bottom:22px}
+code,pre{font-family:"Geist Mono",ui-monospace,monospace;font-size:14px}
+code{background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--code);border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow-x:auto;margin:8px 0 12px;line-height:1.5}
+pre code{background:none;padding:0}
+.nav{position:static;display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);background:var(--ink);scrollbar-width:thin}
+.nav a{flex:none;color:var(--bg);text-decoration:none;font-size:14px;padding:6px 10px;border-radius:6px}
+.nav a:hover,.nav a:focus-visible{background:var(--acc);color:#fff;outline:none}
+@media(min-width:900px){.nav{position:sticky;top:0;z-index:5}}
+.proc{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:stretch}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+.box .hd{padding:10px 14px;font-weight:700;border-bottom:1px solid var(--line)}
+.box .hd small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.mem{padding:12px 14px;flex:1}
+.mem.chg{background:var(--acc-soft);border-left:4px solid var(--acc)}
+.ker{padding:10px 14px;background:var(--ok);color:var(--okink);font-size:14px;border-top:1px dashed var(--line)}
+.lbl{font-size:13px;color:var(--mute);margin-bottom:4px}
+.ker .lbl{color:var(--okink);opacity:.8}
+.arrow{display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:14px;color:var(--acc);font-weight:700;padding:0 2px;text-align:center}
+.arrow span{font-size:26px;line-height:1}
+.legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:14px;font-size:14px;color:var(--mute)}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px}
+@media(max-width:760px){.proc{grid-template-columns:minmax(0,1fr)}.arrow{flex-direction:row;gap:8px;padding:2px 0}.arrow span{transform:rotate(90deg)}}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.card.wide{grid-column:1/-1}
+.key{border-left:4px solid var(--acc);padding:8px 12px;background:var(--acc-soft);border-radius:0 6px 6px 0;margin:10px 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:500;color:var(--mute);font-size:14px}
+td code{white-space:nowrap}
+.yes{color:var(--okink);font-weight:500}
+.no{color:var(--acc);font-weight:500}
+ul{margin:4px 0 10px;padding-left:20px}
+li{margin:3px 0}
+.trap li{margin:8px 0}
+.trap b{color:var(--acc)}
+details{background:var(--panel);border:1px solid var(--line);border-radius:8px;margin:8px 0}
+summary{cursor:pointer;padding:12px 14px;font-weight:500;min-height:44px;list-style-position:outside;margin-left:18px}
+summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+details[open] summary{border-bottom:1px solid var(--line)}
+details .ans{padding:10px 14px 12px}
+.qtools{display:flex;gap:8px;margin:6px 0 10px;flex-wrap:wrap}
+button{font:inherit;font-size:14px;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--acc)}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.src{font-size:14px;color:var(--mute)}
+.src a{color:inherit}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mute);flex:none}}
+@media(prefers-reduced-motion:no-preference){.mem.chg{transition:background .3s}}
+</style>
+</head>
+<body>
+
+<header class="band">
+<div class="wrap">
+<h1>fork·exec·메모리 암기 노트</h1>
+<p class="lead">셸에서 <code>./execv.out</code>을 치면 PID 101 하나가 bash → execv.out → ls로 두 번 바뀝니다. 위층(사용자 메모리)은 통째로 바뀌고, 아래층(커널이 들고 있는 정보)은 그대로 넘어갑니다. 이 그림 하나가 오늘 내용의 뼈대입니다.</p>
+
+<div class="proc" aria-label="PID 101이 bash에서 execv.out, ls로 바뀌는 그림">
+  <div class="box">
+    <div class="hd">② fork 직후<small>PID 101, 부모 100</small></div>
+    <div class="mem"><div class="lbl">사용자 메모리</div>bash의 코드·변수·힙·스택<br><small>부모와 같은 RAM을 COW로 공유</small></div>
+    <div class="ker"><div class="lbl">커널 정보</div>PID 101 · fd 0/1/2 → 터미널 · cwd</div>
+  </div>
+  <div class="arrow"><span>→</span>exec<br>./execv.out</div>
+  <div class="box">
+    <div class="hd">③ 첫 번째 exec<small>PID 101 그대로</small></div>
+    <div class="mem chg"><div class="lbl">사용자 메모리 (교체됨)</div>내 코드: <code>printf("Before")</code><br><code>argv = {"ls","-a",NULL}</code></div>
+    <div class="ker"><div class="lbl">커널 정보</div>PID 101 · fd 0/1/2 → 터미널 · cwd</div>
+  </div>
+  <div class="arrow"><span>→</span>execv<br>/bin/ls</div>
+  <div class="box">
+    <div class="hd">④ 두 번째 exec<small>PID 101 그대로</small></div>
+    <div class="mem chg"><div class="lbl">사용자 메모리 (교체됨)</div>ls의 코드, 새 스택<br><small><code>printf("After")</code>는 사라져서 출력 안 됨</small></div>
+    <div class="ker"><div class="lbl">커널 정보</div>PID 101 · fd 0/1/2 → 터미널 · cwd</div>
+  </div>
+</div>
+<div class="legend"><span><i style="background:var(--acc)"></i>exec가 갈아끼우는 것</span><span><i style="background:var(--okink)"></i>exec가 남기는 것</span><span>부모 bash(PID 100)는 그동안 <code>wait()</code>로 잠들어 있음</span></div>
+</div>
+</header>
+
+<nav class="nav" aria-label="섹션">
+<a href="#exec">exec 계열</a><a href="#fork">fork</a><a href="#keep">바뀜/유지</a><a href="#pattern">fork+exec+wait</a><a href="#shell">셸 문법</a><a href="#pages">페이지·스왑</a><a href="#malloc">malloc·overcommit</a><a href="#oom">OOM</a><a href="#cgroup">cgroup</a><a href="#traps">함정</a><a href="#quiz">자가 점검</a>
+</nav>
+
+<main class="band">
+<div class="wrap grid">
+
+<section class="card" id="exec">
+<h2>exec 계열: 이름 = 규칙</h2>
+<div class="scroll"><table>
+<thead><tr><th>글자</th><th>뜻</th><th>외울 점</th></tr></thead>
+<tbody>
+<tr><td><b>l</b></td><td>인자를 나열</td><td>끝에 <code>(char *)NULL</code> 필수</td></tr>
+<tr><td><b>v</b></td><td>인자를 배열로</td><td>배열 마지막 원소가 <code>NULL</code></td></tr>
+<tr><td><b>p</b></td><td>PATH에서 찾음</td><td>이름만 줘도 됨. 이름에 <code>/</code>가 있으면 탐색 안 함</td></tr>
+<tr><td><b>e</b></td><td>환경 변수 지정</td><td><code>envp</code>로 <b>통째로 교체</b>(추가 아님)</td></tr>
+</tbody></table></div>
+<pre><code>execlp("ls", "ls", "-a", (char *)NULL);
+//     파일   argv[0] argv[1]   끝 표시</code></pre>
+<div class="key"><b>"ls"가 두 번인 이유</b>: 첫째는 <b>실행할 파일</b>, 둘째는 새 프로그램이 받는 <b>argv[0]</b>. 셸은 명령줄 첫 단어를 이 두 자리에 알아서 넣어 준다.</div>
+<ul>
+<li>성공하면 <b>돌아오지 않는다</b>. 실패할 때만 <code>-1</code> 반환 → exec 다음 줄은 "실패 처리 코드"</li>
+<li><code>execl("ls", ...)</code>처럼 p 없이 이름만 주면 현재 디렉터리에서만 찾다가 실패</li>
+<li><code>execvpe</code>는 GNU 확장 → <code>#define _GNU_SOURCE</code></li>
+</ul>
+</section>
+
+<section class="card" id="fork">
+<h2>fork: 한 번 부르고 두 번 돌아온다</h2>
+<div class="scroll"><table>
+<thead><tr><th>누가</th><th>반환값</th></tr></thead>
+<tbody>
+<tr><td>부모</td><td>자식의 PID</td></tr>
+<tr><td>자식</td><td><code>0</code> (커널 <code>copy_thread()</code>가 자식의 저장된 <code>ax</code>를 0으로 고침)</td></tr>
+<tr><td>실패</td><td><code>-1</code> (자식 없음)</td></tr>
+</tbody></table></div>
+<h3>메모리: Copy-on-Write</h3>
+<p>RAM을 복사하지 않고 <b>페이지 테이블만 복사</b>. 양쪽 모두 읽기 전용으로 같은 물리 페이지를 가리키다가, 누가 쓰는 순간 페이지 폴트 → 그 4KB 한 장만 복사. 결과는 "독립된 복사본"과 같다(자식이 <code>x=99</code> 해도 부모는 42).</p>
+<h3>fd: 번호표는 복사, 파일 위치는 공유</h3>
+<ul>
+<li>fd 표는 프로세스마다 따로 → <code>close</code>는 자기 것만 닫음</li>
+<li>열린 파일 정보(현재 위치, 모드)는 공유 → 부모·자식이 쓴 내용이 이어 붙음</li>
+<li>fork 전에 <code>dup2</code>로 stdout을 바꿨다면 자식도, 그 자식이 exec한 프로그램도 같은 파일로 출력</li>
+</ul>
+<p>부모·자식 중 누가 먼저 실행될지는 <b>정해져 있지 않다</b>.</p>
+</section>
+
+<section class="card wide" id="keep">
+<h2>exec: 프로그램(내용물)은 바뀌고, 프로세스(신분)는 남는다</h2>
+<div class="grid">
+<div class="scroll"><table class="stack">
+<thead><tr><th>바뀌는 것</th><th>설명</th></tr></thead>
+<tbody>
+<tr><td data-l="항목" class="no">코드·전역 변수</td><td data-l="설명">새 프로그램 것으로</td></tr>
+<tr><td data-l="항목" class="no">힙</td><td data-l="설명">malloc한 것 전부 회수 (free 안 해도 됨)</td></tr>
+<tr><td data-l="항목" class="no">스택·레지스터</td><td data-l="설명">새 스택(argc, argv, envp), RIP = 새 진입점</td></tr>
+<tr><td data-l="항목" class="no">잡아 둔 시그널 핸들러</td><td data-l="설명">기본 동작으로 (핸들러 코드가 사라지므로)</td></tr>
+<tr><td data-l="항목" class="no">mlock, 메모리 매핑</td><td data-l="설명">유지 안 됨</td></tr>
+<tr><td data-l="항목" class="no">다른 스레드</td><td data-l="설명">호출한 스레드만 남고 모두 사라짐</td></tr>
+<tr><td data-l="항목" class="no">SysV 공유 메모리, atexit</td><td data-l="설명">떨어지거나 사라짐</td></tr>
+</tbody></table></div>
+<div class="scroll"><table class="stack">
+<thead><tr><th>유지되는 것</th><th>설명</th></tr></thead>
+<tbody>
+<tr><td data-l="항목" class="yes">PID, 부모 PID</td><td data-l="설명">같은 프로세스 → 부모가 계속 wait 가능</td></tr>
+<tr><td data-l="항목" class="yes">열린 fd</td><td data-l="설명">리다이렉트가 동작하는 이유. <code>FD_CLOEXEC</code>만 닫힘</td></tr>
+<tr><td data-l="항목" class="yes">현재 디렉터리</td><td data-l="설명">cd한 위치 그대로</td></tr>
+<tr><td data-l="항목" class="yes">UID/GID</td><td data-l="설명">setuid 프로그램이면 유효 ID가 바뀔 수 있음</td></tr>
+<tr><td data-l="항목" class="yes">무시한 시그널, 시그널 마스크</td><td data-l="설명">그대로</td></tr>
+<tr><td data-l="항목" class="yes">환경 변수</td><td data-l="설명">e 없는 exec일 때만</td></tr>
+</tbody></table></div>
+</div>
+<div class="key"><b>왜 못 돌아오나</b>: 돌아갈 주소(스택의 리턴 주소)와 돌아갈 코드(내 기계어)가 둘 다 지워지고, 커널이 저장된 RIP를 새 프로그램 시작 지점으로 덮어쓰기 때문. 파일·권한 검사는 <b>지우기 전에</b> 하므로 실패하면 멀쩡히 -1을 들고 돌아온다.</div>
+</section>
+
+<section class="card" id="pattern">
+<h2>fork → exec → wait</h2>
+<pre><code>pid_t pid = fork();
+if (pid == -1) { perror("fork"); exit(1); }
+if (pid == 0) {                      // 자식
+    execlp("ls", "ls", "-l", (char *)NULL);
+    perror("execlp");                // 실패했을 때만 옴
+    exit(1);                         // 없으면 자식이 부모 코드를 계속 실행
+}
+wait(NULL);                          // 부모: 자식 끝날 때까지 대기</code></pre>
+<ul>
+<li>셸이 명령을 실행하는 방식 그대로 (strace: <code>clone</code> → <code>execve</code> → <code>wait4</code>)</li>
+<li>exec를 먼저 하면 fork할 코드가 사라짐 → 같이 쓸 땐 <b>fork가 먼저</b></li>
+<li>fork와 exec 사이에서 자식이 fd·cwd·권한을 바꿔 두면 새 프로그램이 물려받음 → 리다이렉트, 파이프</li>
+<li>예: gcc(cc1·as·ld 실행), <code>system()</code>, make, cron, 터미널 앱</li>
+<li><code>cd</code>, <code>echo</code> 같은 셸 내장 명령은 fork 없이 처리</li>
+</ul>
+</section>
+
+<section class="card" id="shell">
+<h2>셸 문법은 fork·dup2·exec의 줄임말</h2>
+<div class="scroll"><table>
+<thead><tr><th>문법</th><th>뜻</th><th>셸이 실제로 하는 일</th></tr></thead>
+<tbody>
+<tr><td><code>echo 글자</code></td><td>글자 출력</td><td>stdout(fd 1)에 씀</td></tr>
+<tr><td><code>명령 &gt; 파일</code></td><td>출력을 파일로</td><td><code>open</code> → <code>dup2(fd,1)</code> → <code>exec</code></td></tr>
+<tr><td><code>A | B</code></td><td>A 출력을 B 입력으로</td><td><code>pipe</code> → fork 둘 → dup2로 연결</td></tr>
+<tr><td><code>$$</code></td><td>현재 셸 PID</td><td>숫자로 치환</td></tr>
+<tr><td><code>tee 파일</code></td><td>입력을 파일과 화면에</td><td>tee가 직접 파일을 엶</td></tr>
+</tbody></table></div>
+<pre><code>sudo echo x &gt; /sys/...     # 실패: 파일은 일반 권한인 셸이 엶
+echo x | sudo tee /sys/...  # 성공: root인 tee가 파일을 엶</code></pre>
+<p><code>/sys/fs/cgroup/...</code> 파일은 커널 설정 창구라서 "글자를 쓴다 = 설정을 바꾼다".</p>
+</section>
+
+<section class="card wide" id="pages">
+<h2>페이지 4종: "디스크에 똑같은 원본이 있는가?"</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>종류</th><th>예</th><th>RAM을 비우려면</th></tr></thead>
+<tbody>
+<tr><td data-l="종류"><b>깨끗한 파일 페이지</b></td><td data-l="예">실행 코드, 읽기만 한 파일 캐시, mmap한 모델</td><td data-l="비우기">그냥 버림. 필요하면 파일에서 다시 읽음</td></tr>
+<tr><td data-l="종류"><b>더러운 파일 페이지</b></td><td data-l="예">write했지만 아직 디스크에 안 쓴 캐시</td><td data-l="비우기">먼저 파일에 쓰고 버림</td></tr>
+<tr><td data-l="종류"><b>익명 페이지</b></td><td data-l="예">malloc 힙, 스택, <code>MAP_ANONYMOUS</code></td><td data-l="비우기">스왑에 써야 함. <b>스왑 없으면 못 거둠</b></td></tr>
+<tr><td data-l="종류"><b>mlock 페이지</b></td><td data-l="예">mlock한 키, <code>--mlock</code> 모델</td><td data-l="비우기">거둘 수 없음 (RAM에 고정)</td></tr>
+</tbody></table></div>
+<div class="grid" style="margin-top:12px">
+<div>
+<h3>"버린다" = RAM 사본을 비운다</h3>
+<p>디스크 파일을 지우는 게 아니다. rmap으로 그 페이지를 가리키는 PTE를 모두 지우고 빈 페이지로 돌려놓는다. 다른 프로세스는 0으로 지워진 칸을 받으므로 내 데이터를 볼 수 없다.</p>
+<h3>스왑 아웃된 익명 페이지</h3>
+<p>PTE의 PRESENT 비트를 끄고 남은 비트에 <b>스왑 위치</b>를 적어 둔다. 다시 접근하면 <code>do_swap_page()</code>가 읽어 온다(물리 칸은 바뀔 수 있음).</p>
+</div>
+<div>
+<h3>누가 먼저 밀려나나</h3>
+<p>버리기 싼 파일 페이지가 먼저, 스왑에 써야 하는 익명 페이지가 나중. 비율 기준은 <code>vm.swappiness</code>(기본 60, 범위 0–200, 클수록 익명을 스왑으로). 커널은 버린 파일 페이지가 금방 다시 읽히면(재폴트) 비율을 스스로 고친다.</p>
+<h3>스래싱</h3>
+<p>자주 쓰는 데이터가 RAM보다 크면 내보내고 들이기를 반복하며 거의 멈춘다. 스왑은 RAM을 늘려 주는 게 아니라 안 쓰는 걸 치워 두는 곳.</p>
+</div>
+</div>
+</section>
+
+<section class="card" id="malloc">
+<h2>malloc과 overcommit</h2>
+<ul>
+<li>malloc은 시스템 콜이 아니라 libc 함수. 작은 요청은 이미 받은 힙에서 쪼개 줌</li>
+<li>작으면 <code>brk</code>로 힙 확장, 크면(기본 128KB 이상) 익명 <code>mmap</code>, free하면 <code>munmap</code></li>
+<li><b>주소만 먼저 받고, 처음 쓸 때 RAM을 받는다</b>(요구 페이징). 50MB malloc 직후 RSS는 거의 그대로였다</li>
+</ul>
+<div class="scroll"><table>
+<thead><tr><th><code>vm.overcommit_memory</code></th><th>동작</th></tr></thead>
+<tbody>
+<tr><td><b>0</b> (기본)</td><td>터무니없는 요청만 거절. malloc 성공해도 RAM 보장 없음</td></tr>
+<tr><td>1</td><td>다 받아 줌</td></tr>
+<tr><td>2</td><td>약속 한도 = <b>스왑 + RAM×50%</b>(기본). 넘으면 malloc이 NULL</td></tr>
+</tbody></table></div>
+<div class="key">Linux 기본값에서 malloc 실패는 NULL이 아니라 <b>나중에 쓰다가 OOM으로 죽는 것</b>으로 나타난다. Windows(commit charge)와 다른 점.</div>
+<h3>mmap vs malloc+read (llama.cpp)</h3>
+<p>mmap: RAM 절약, 재실행 빠름, 프로세스 간 공유. 대신 먼저 밀려나고 디스크 오류 시 SIGBUS. malloc+read: 덜 밀려나고 파일과 끊어짐. 최신 llama.cpp는 <code>--load-mode</code>로 고름.</p>
+</section>
+
+<section class="card" id="oom">
+<h2>OOM killer: 자동 발동하는 최후 수단</h2>
+<pre><code>빈 페이지 부족 → kswapd 회수 → 직접 회수 → 컴팩션 → OOM killer</code></pre>
+<ul>
+<li>점수 = RSS + 스왑에 나간 양 + 페이지 테이블 + <code>oom_score_adj</code> → 최고점이 SIGKILL</li>
+<li><code>oom_score_adj</code> 범위 −1000~1000, <b>−1000이면 후보 제외</b></li>
+<li>cgroup이 <code>memory.max</code>에 걸리면 그 그룹 안에서만 고름</li>
+<li><code>oom_reaper</code>가 희생자의 익명 메모리를 먼저 걷어 냄</li>
+<li>셸에는 <code>Killed</code>만 찍힘. 확인: <code>sudo dmesg | grep -i oom</code></li>
+<li>그 전에 이미 회수와 재폴트로 거의 멈춰 있을 수 있음 → PSI(<code>/proc/pressure/memory</code>), systemd-oomd</li>
+</ul>
+</section>
+
+<section class="card wide" id="cgroup">
+<h2>cgroup v2: 묶어서 재고 제한하는 틀 (CPU만이 아님)</h2>
+<div class="grid">
+<div>
+<div class="scroll"><table>
+<thead><tr><th>컨트롤러</th><th>대표 파일</th></tr></thead>
+<tbody>
+<tr><td>cpu</td><td><code>cpu.max</code>, <code>cpu.weight</code></td></tr>
+<tr><td>memory</td><td><code>memory.min/low/high/max</code></td></tr>
+<tr><td>io</td><td><code>io.max</code>, <code>io.weight</code></td></tr>
+<tr><td>pids</td><td><code>pids.max</code> (넘으면 fork가 EAGAIN)</td></tr>
+<tr><td>cpuset</td><td><code>cpuset.cpus</code>, <code>cpuset.mems</code></td></tr>
+</tbody></table></div>
+<h3>메모리 네 선</h3>
+<div class="scroll"><table>
+<tbody>
+<tr><td><code>memory.min</code></td><td>이 아래면 회수 안 함 (절대 보호)</td></tr>
+<tr><td><code>memory.low</code></td><td>다른 데 회수할 게 있으면 안 건드림</td></tr>
+<tr><td><code>memory.high</code></td><td>넘으면 <b>느려짐</b> (회수 떠맡고 잠듦), OOM 없음</td></tr>
+<tr><td><code>memory.max</code></td><td>넘으면 회수, 안 되면 <b>그룹 안 OOM</b></td></tr>
+</tbody></table></div>
+<p>파일 캐시도 사용량에 과금된다. 할당하는 순간 과금(<code>try_charge_memcg</code>).</p>
+</div>
+<div>
+<pre><code>mkdir /sys/fs/cgroup/mygroup
+echo 500M > /sys/fs/cgroup/mygroup/memory.max
+echo "50000 100000" > /sys/fs/cgroup/mygroup/cpu.max
+echo $$ > /sys/fs/cgroup/mygroup/cgroup.procs</code></pre>
+<ul>
+<li><code>cpu.max</code> = "최대 주기", 단위 µs → 100ms마다 50ms = <b>코어 1개의 50%</b>. 기본 <code>max 100000</code></li>
+<li><code>cgroup.procs</code>에 PID를 쓰면 이동. 이후 fork한 자식도 같은 그룹</li>
+<li><code>io.max</code>: 장치 <code>MAJ:MIN</code>별로 <code>rbps wbps</code>(초당 바이트), <code>riops wiops</code>(초당 <b>요청 횟수</b>)</li>
+</ul>
+<pre><code>echo "8:16 rbps=2097152 wiops=120" > io.max</code></pre>
+<ul>
+<li>부모의 <code>cgroup.subtree_control</code>에 <code>+memory</code>를 써야 자식에 <code>memory.*</code>가 생김</li>
+<li>프로세스는 잎 cgroup에만 (내부 프로세스 금지). root 권한 필요</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section class="card" id="traps">
+<h2>시험·실습에서 잘 틀리는 것</h2>
+<ul class="trap">
+<li><b>NULL 빠뜨림</b>: <code>execl</code> 인자 끝, argv 배열 끝에 NULL이 없으면 쓰레기를 읽음</li>
+<li><b>exec 실패 후 exit 안 함</b>: 자식이 부모 코드를 이어서 실행</li>
+<li><b>printf가 사라짐</b>: 파이프·파일로 출력하면 버퍼에 남은 채 exec → 유실. <code>fflush(stdout)</code></li>
+<li><b>wait 없음</b>: 부모가 먼저 끝나 프롬프트 뒤에 자식 출력이 끼어듦</li>
+<li><b>argv[0] 생략</b>: <code>execlp("ls","-a",NULL)</code>이면 -a가 프로그램 이름이 돼서 옵션 무효</li>
+<li><b>"현재 디렉터리도 찾는다"</b>: p 계열은 PATH만 찾음. 현재 폴더 프로그램은 <code>./prog</code></li>
+<li><b>sudo echo &gt;</b>: 리다이렉트는 셸 권한 → <code>| sudo tee</code></li>
+</ul>
+</section>
+
+<section class="card" id="quiz">
+<h2>자가 점검</h2>
+<div class="qtools"><button type="button" id="openAll">모두 펼치기</button><button type="button" id="closeAll">모두 접기</button></div>
+<div id="qs"></div>
+</section>
+
+<section class="card wide src">
+<p>근거: 직접 컴파일·strace 실험 결과, <a href="https://github.com/kimwoonggon/woongstudy/tree/main/os/linux/linux-kernel-deepdive-main">리눅스 커널 깊이 읽기</a>(1장 fork, 17장 가상 주소 공간, 18장 물리 메모리와 회수, 22장 cgroup), <a href="https://man7.org/linux/man-pages/man2/execve.2.html">execve(2)</a>, 커널 문서 <a href="https://docs.kernel.org/admin-guide/cgroup-v2.html">cgroup v2</a>와 <a href="https://www.kernel.org/doc/html/latest/mm/overcommit-accounting.html">overcommit accounting</a>.</p>
+</section>
+
+</div>
+</main>
+
+<script>
+{
+const qa=[
+["fork()의 반환값 세 가지는?","부모는 자식 PID, 자식은 0, 실패하면 -1(자식 없음)."],
+["exec가 성공하면 무엇을 반환하나?","반환하지 않는다. 코드와 스택이 교체되어 돌아갈 곳이 없다. 실패할 때만 -1."],
+["execlp(\"ls\",\"ls\",\"-a\",NULL)에서 \"ls\"가 두 번인 이유는?","첫째는 PATH에서 찾을 실행 파일, 둘째는 새 프로그램의 argv[0]."],
+["fork 직후 부모와 자식은 RAM을 따로 갖나?","페이지 테이블만 복사하고 RAM은 공유(읽기 전용). 쓰는 순간 그 페이지만 복사(COW)."],
+["fork 후 부모·자식의 fd는 무엇을 공유하나?","fd 표는 각자 복사본이지만, 가리키는 열린 파일 정보(현재 위치·모드)는 공유한다."],
+["exec 후에도 남는 것 네 가지는?","PID와 부모, 열린 fd(CLOEXEC 제외), 현재 디렉터리, UID/GID. 무시한 시그널과 시그널 마스크도 남는다."],
+["malloc한 메모리는 exec 때 free해야 하나?","아니다. 주소 공간 전체가 페이지 단위로 회수된다. 단 fd는 회수되지 않는다."],
+["깨끗한 파일 페이지와 익명 페이지를 비우는 방법의 차이는?","파일 페이지는 디스크에 원본이 있어 그냥 버린다. 익명 페이지는 원본이 없어 스왑에 써야 하고, 스왑이 없으면 못 비운다."],
+["Linux 기본 설정에서 malloc이 성공하면 메모리가 보장되나?","아니다. overcommit 모드 0은 큰 요청만 거절한다. 실제로 쓰다가 부족하면 OOM killer가 나온다."],
+["OOM killer가 프로세스를 고르는 기준과 제외하는 방법은?","RSS+스왑+페이지 테이블+oom_score_adj 점수 최고. oom_score_adj를 -1000으로 두면 제외."],
+["memory.high와 memory.max의 차이는?","high는 넘으면 느려질 뿐(OOM 없음), max는 넘을 수 없고 회수가 안 되면 그룹 안에서 OOM 킬."],
+["cpu.max에 \"50000 100000\"을 쓰면?","100ms(100000µs) 주기마다 50ms까지 사용 = 코어 1개의 50%."],
+["sudo echo x > /sys/... 가 실패하는 이유는?","리다이렉트(파일 열기)는 일반 권한인 셸이 하기 때문. echo x | sudo tee 파일로 쓴다."]
+];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const box=document.getElementById('qs');
+box.innerHTML=qa.map(([q,a],i)=>`<details id="q${i+1}"><summary>${i+1}. ${esc(q)}</summary><div class="ans">${esc(a)}</div></details>`).join('');
+document.getElementById('openAll').addEventListener('click',()=>box.querySelectorAll('details').forEach(d=>d.open=true));
+document.getElementById('closeAll').addEventListener('click',()=>box.querySelectorAll('details').forEach(d=>d.open=false));
+}
+</script>
+</body>
+</html>
