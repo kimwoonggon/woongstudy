@@ -1,3 +1,6 @@
 # Claude 컨텍스트 전용 자료 (git에 올리지 않음)
 asset/
 assets/
+
+# 원본 책 PDF (md로 대체)
+*.pdf
