@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Git SSH 키 정리</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a reference sheet to keep and scan
+   IDEA engineering datasheet for an SSH key pair
+   PICTURE the auth flow: my PC (private key, agent) -> only a signature crosses -> GitHub (public key)
+   COLOUR white, black ink, cobalt #1240e0 strip, pale #eef2ff zones; night #0a0d18
+   TYPE Space Grotesk + Noto Sans KR, JetBrains Mono for code
+   LAYOUT cobalt title strip, flow diagram full width, then dense two-column panels; one column on phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0d14,#e8ebf5);--mute:light-dark(#4a5068,#9aa3bd);--co:light-dark(#1240e0,#5b7cff);--zone:light-dark(#eef2ff,#141a2e);--line:light-dark(#d4dbf2,#262e4a);--code:light-dark(#f5f7fd,#10152a);--warn:light-dark(#b42318,#ff8a7a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk","Noto Sans KR",sans-serif;letter-spacing:-.02em;line-height:1.15;margin:0}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+code,pre{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+code{background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:var(--code);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin:10px 0 0;line-height:1.55}
+pre code{background:none;padding:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--co);color:#fff;padding-block:clamp(24px,3.5vw,44px)}
+.top h1{font-size:clamp(32px,4.6vw,50px)}
+.top p{margin:12px 0 0;max-width:62ch;font-size:17px;color:#e3e9ff}
+.nav{display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg)}
+.nav a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:8px 12px;border-radius:6px;background:var(--zone)}
+.nav a:hover,.nav a:focus-visible{background:var(--co);color:#fff;outline:none}
+@media(min-width:900px){.nav{position:sticky;top:0;z-index:5}}
+html{scroll-padding-top:64px}
+</style>
+<header class="band top"><div class="wrap">
+<h1>Git SSH 키: 만들고, 등록하고, 이해하기</h1>
+<p>개인키는 내 PC를 떠나지 않습니다. GitHub에는 공개키만 등록하고, 접속할 때마다 개인키로 만든 <b>서명</b>만 오갑니다.</p>
+</div></header>
+<nav class="nav" aria-label="섹션">
+<a href="#flow">전체 흐름</a><a href="#make">키 생성·등록</a><a href="#perm">권한 600/644</a><a href="#agent">ssh-agent</a><a href="#pass">passphrase</a><a href="#multi">여러 계정</a><a href="#sign">인증 vs 서명</a><a href="#math">서명 원리</a>
+</nav>
+
+<style>
+.flow{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,.7fr) minmax(0,1fr);gap:0;align-items:stretch;margin-top:18px}
+.node{border:2px solid var(--ink);border-radius:12px;padding:18px;background:var(--bg)}
+.node h3{font-size:20px;margin-bottom:10px}
+.node ul{margin:0;padding-left:1.1em}
+.node li{margin:4px 0}
+.pc{background:var(--zone)}
+.gh{background:var(--zone)}
+.secret{color:var(--warn);font-weight:700}
+.wire{display:flex;flex-direction:column;justify-content:center;gap:14px;padding:0 10px}
+.msg{position:relative;font-size:14px;text-align:center;padding:8px 6px;border-top:2px solid var(--co)}
+.msg.l{border-top-style:dashed;border-color:var(--mute);color:var(--mute)}
+.msg b{display:block;color:var(--co);font-family:"Space Grotesk",sans-serif}
+.msg.l b{color:var(--mute)}
+.tok{position:absolute;top:-6px;left:0;width:10px;height:10px;border-radius:50%;background:var(--co);animation:go 2.6s linear infinite}
+@keyframes go{from{left:0}to{left:calc(100% - 10px)}}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin:18px 0 0;padding:0;list-style:none;counter-reset:s}
+.steps li{counter-increment:s;border-left:3px solid var(--co);padding:4px 0 4px 12px;font-size:15px}
+.steps li::before{content:counter(s) ". ";font-weight:700;font-family:"Space Grotesk",sans-serif;color:var(--co)}
+@media(max-width:700px){.flow{grid-template-columns:1fr}.wire{padding:14px 0}.tok{display:none}}
+</style>
+<section class="band" id="flow"><div class="wrap">
+<h2 style="font-size:28px">인증 흐름: 오가는 건 서명뿐</h2>
+<div class="flow">
+<div class="node pc"><h3>내 PC (로컬)</h3><ul>
+<li><code>~/.ssh/woong</code> <span class="secret">개인키 · 절대 공유 금지</span></li>
+<li><code>~/.ssh/woong.pub</code> 공개키</li>
+<li>ssh-agent: 풀린 개인키를 메모리에 보관 (선택)</li>
+<li>passphrase: 개인키 파일을 잠그는 비밀번호 (선택)</li></ul></div>
+<div class="wire">
+<div class="msg l"><b>← 랜덤 메시지 M</b>"이걸 서명해 봐"</div>
+<div class="msg"><span class="tok"></span><b>서명 (R, S) →</b>개인키는 안 보냄</div>
+</div>
+<div class="node gh"><h3>GitHub</h3><ul>
+<li>등록된 <code>woong.pub</code>만 보관</li>
+<li>공개키로 서명을 검증</li>
+<li>맞으면 그 계정으로 인증</li>
+<li>passphrase의 존재는 모름</li></ul></div>
+</div>
+<ol class="steps">
+<li>git이 내부적으로 ssh 실행</li>
+<li>ssh가 개인키 로드 (잠겨 있으면 passphrase 입력)</li>
+<li>GitHub가 매번 다른 M을 보냄</li>
+<li>개인키로 서명해 서명만 전송</li>
+<li>GitHub가 공개키로 검증하면 통과</li>
+</ol>
+</div></section>
+
+<style>
+.alt{background:var(--zone)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,40px);margin-top:18px}
+@media(max-width:820px){.grid2{grid-template-columns:1fr}}
+.sec h2{font-size:clamp(24px,3vw,32px)}
+.sec h3{font-size:18px;margin:18px 0 4px}
+.sec p{margin:8px 0;max-width:68ch}
+.note{border-left:3px solid var(--co);padding:6px 12px;margin:12px 0;background:var(--bg);border-radius:0 6px 6px 0;font-size:15px}
+.alt .note{background:var(--bg)}
+table{border-collapse:collapse;width:100%;font-size:15px;margin-top:10px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:"Space Grotesk","Noto Sans KR",sans-serif;font-weight:600}
+.cw{position:relative}
+.cp{position:absolute;top:8px;right:8px;font:500 12px "Space Grotesk",sans-serif;padding:6px 10px;min-height:32px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;cursor:pointer}
+.cp:focus-visible{outline:2px solid var(--co)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+<section class="band alt sec" id="make"><div class="wrap">
+<h2>키 생성과 GitHub 등록</h2>
+<div class="grid2"><div>
+<h3>1. 키 생성</h3>
+<div class="cw"><pre><code>ssh-keygen -t ed25519 -C "woong-macbook" -f ~/.ssh/woong</code></pre></div>
+<p><code>-f</code> 때문에 <code>woong</code>(개인키)와 <code>woong.pub</code>(공개키)가 생깁니다. <code>-C</code>는 메모일 뿐 인증과 무관합니다.</p>
+<h3>2. 공개키 복사 → GitHub 등록</h3>
+<div class="cw"><pre><code>cat ~/.ssh/woong.pub</code></pre></div>
+<p>Settings → SSH and GPG keys → New SSH key → Key type <b>Authentication Key</b> → 한 줄 통째로 붙여넣기.</p>
+<div class="note"><b>.pub만 올립니다.</b> 공개키 형식: <code>ssh-ed25519 AAAA…(32바이트 공개키) 코멘트</code></div>
+</div><div>
+<h3>3. 연결 테스트</h3>
+<div class="cw"><pre><code>ssh -T git@github.com -i ~/.ssh/woong -o IdentitiesOnly=yes</code></pre></div>
+<p><code>Hi 사용자명!</code>이 나오면 성공입니다.</p>
+<h3>재부팅 후에도 남는 것</h3>
+<table><thead><tr><th>항목</th><th>재부팅 후</th></tr></thead><tbody>
+<tr><td>키 파일 (<code>woong</code>, <code>woong.pub</code>)</td><td>유지 (디스크)</td></tr>
+<tr><td>GitHub에 등록한 공개키</td><td>유지</td></tr>
+<tr><td>git 설정 (<code>core.sshCommand</code>)</td><td>유지</td></tr>
+<tr><td>ssh-agent에 올린 키</td><td><b>사라짐</b> (메모리)</td></tr>
+</tbody></table>
+</div></div>
+</div></section>
+
+<section class="band sec" id="perm"><div class="wrap">
+<h2>권한: 개인키 600, 공개키 644</h2>
+<div class="grid2"><div>
+<table><thead><tr><th>숫자</th><th>소유자</th><th>그룹</th><th>기타</th></tr></thead><tbody>
+<tr><td><b>600</b></td><td>읽기·쓰기</td><td>없음</td><td>없음</td></tr>
+<tr><td><b>644</b></td><td>읽기·쓰기</td><td>읽기</td><td>읽기</td></tr>
+</tbody></table>
+<p>각 자리 = 읽기 4 + 쓰기 2 + 실행 1. 순서는 소유자 / 그룹 / 기타입니다.</p>
+<div class="cw"><pre><code>chmod 600 ~/.ssh/woong ~/.ssh/config
+chmod 644 ~/.ssh/woong.pub</code></pre></div>
+</div><div>
+<h3>개인키 → 600</h3><p>남이 읽으면 내 행세를 할 수 있습니다. 너무 열려 있으면 SSH가 <code>UNPROTECTED PRIVATE KEY FILE</code> 경고와 함께 사용을 거부합니다.</p>
+<h3>config → 600</h3><p>비밀은 없지만, 남이 고치면 접속 대상이나 키를 바꿔치기할 수 있습니다.</p>
+<h3>공개키 → 644</h3><p>어차피 공개하는 값이라 읽혀도 무방합니다. 쓰기만 소유자로 제한합니다.</p>
+</div></div>
+</div></section>
+
+<section class="band alt sec" id="agent"><div class="wrap">
+<h2>ssh-agent: 서명을 대신 해 주는 로컬 비서</h2>
+<div class="grid2"><div>
+<div class="cw"><pre><code>eval "$(ssh-agent -s)"
+ssh-add ~/.ssh/woong</code></pre></div>
+<h3>eval</h3><p>문자열을 명령으로 실행하는 셸 내장 명령입니다. <code>ssh-agent -s</code>는 <code>SSH_AUTH_SOCK=…; export …</code> 같은 <b>텍스트를 출력만</b> 하고, <code>eval</code>이 그걸 실제로 실행해 현재 셸에 환경변수를 설정합니다.</p>
+</div><div>
+<h3>ssh-agent와 ssh-add</h3><p>agent는 <b>OpenSSH의 로컬 프로그램</b>입니다. git이나 GitHub와는 관계가 없습니다. <code>ssh-add</code>로 개인키를 올리면 passphrase를 한 번만 입력하고, 이후 서명은 agent가 처리합니다.</p>
+<div class="note"><b>passphrase가 없으면 agent는 필요 없습니다.</b> ssh가 파일을 직접 읽어 서명합니다. 여러 계정을 쓸 때는 agent에 키가 여러 개 있으면 엉뚱한 계정으로 인증될 수 있으니 오히려 빼는 편이 깔끔합니다.</div>
+</div></div>
+</div></section>
+
+<section class="band sec" id="pass"><div class="wrap">
+<h2>passphrase: 개인키 파일을 잠그는 비밀번호</h2>
+<div class="grid2"><div>
+<p>GitHub가 아니라 <b>내 PC의 ssh</b>에게 입력하는 값입니다. <code>abcdef</code>처럼 아무 문자열이나 쓸 수 있고, 입력할 때 화면에 표시되지 않습니다. Enter를 두 번 누르면 passphrase 없이 만들어집니다.</p>
+<table><thead><tr><th></th><th>있음</th><th>없음</th></tr></thead><tbody>
+<tr><td>디스크의 개인키</td><td>암호화</td><td>평문</td></tr>
+<tr><td>push할 때</td><td>passphrase 입력 (agent 쓰면 한 번)</td><td>묻지 않음</td></tr>
+<tr><td>GitHub 통신</td><td>동일</td><td>동일</td></tr>
+<tr><td>파일 유출 시</td><td>passphrase가 있어야 사용 가능</td><td><b>바로 사용 가능</b></td></tr>
+</tbody></table>
+<div class="cw"><pre><code># 나중에 추가·변경·삭제 (공개키는 그대로)
+ssh-keygen -p -f ~/.ssh/woong</code></pre></div>
+</div><div>
+<h3>어떻게 암호화하나</h3>
+<p>passphrase + 랜덤 salt → <b>bcrypt_pbkdf</b>(반복 연산, 기본 16라운드) → AES 키 → <b>AES-256-CTR</b>로 개인키를 암호화합니다.</p>
+<p>salt와 반복 횟수는 평문으로 파일에 저장됩니다. 비밀은 오직 passphrase입니다.</p>
+<h3>AES 키는 어디에?</h3>
+<p><b>저장하지 않습니다.</b> 필요할 때마다 passphrase로 다시 계산하고 버립니다. agent는 풀린 <i>개인키</i>를, macOS 키체인은 <i>passphrase</i>를 보관합니다.</p>
+<div class="note">반복 연산은 공격을 늦출 뿐입니다. 짧은 passphrase는 금방 뚫리니, 걸 거라면 길게 하세요. 잊어버리면 복구할 수 없습니다.</div>
+</div></div>
+</div></section>
+
+<section class="band alt sec" id="multi"><div class="wrap">
+<h2>여러 계정: 저장소마다 키를 직접 지정</h2>
+<div class="grid2"><div>
+<h3>clone할 때</h3>
+<div class="cw"><pre><code>GIT_SSH_COMMAND="ssh -i ~/.ssh/woong -o IdentitiesOnly=yes" \
+  git clone git@github.com:woong/repo.git</code></pre></div>
+<h3>clone한 저장소에 고정</h3>
+<div class="cw"><pre><code>git config core.sshCommand "ssh -i ~/.ssh/woong -o IdentitiesOnly=yes"
+git config user.name  "Woong Kim"
+git config user.email "woong@example.com"</code></pre></div>
+<p>값은 <code>.git/config</code>에 저장됩니다. 지우기: <code>git config --unset core.sshCommand</code></p>
+</div><div>
+<table><thead><tr><th>조각</th><th>의미</th></tr></thead><tbody>
+<tr><td><code>git config</code></td><td>현재 저장소 설정 (<code>--global</code> 없음)</td></tr>
+<tr><td><code>core.sshCommand</code></td><td>git이 ssh 대신 실행할 명령</td></tr>
+<tr><td><code>-i ~/.ssh/woong</code></td><td>이 개인키로 인증</td></tr>
+<tr><td><code>-o IdentitiesOnly=yes</code></td><td>지정한 키만 사용 (agent·기본 키 무시)</td></tr>
+</tbody></table>
+<div class="note">SSH 키는 <b>누가 push하는지</b>만 정합니다. 커밋 작성자는 <code>user.name</code>/<code>user.email</code>로 따로 설정합니다. <code>~/.ssh/config</code>에 <code>Host github.com</code> + <code>IdentityFile</code>이 있으면 섞일 수 있으니 지우는 편이 안전합니다.</div>
+<h3>폴더 단위로 자동 적용 (~/.gitconfig)</h3>
+<div class="cw"><pre><code>[includeIf "gitdir:~/work/"]
+    path = ~/.gitconfig-work</code></pre></div>
+</div></div>
+</div></section>
+
+<section class="band sec" id="sign"><div class="wrap">
+<h2>Authentication vs Signing</h2>
+<div class="grid2"><div>
+<table><thead><tr><th></th><th>Authentication</th><th>Signing</th></tr></thead><tbody>
+<tr><td>확인하는 것</td><td>누가 <b>올렸나</b></td><td>누가 <b>작성했나</b></td></tr>
+<tr><td>쓰이는 때</td><td>push · pull · clone</td><td><code>git commit</code></td></tr>
+<tr><td>결과</td><td>저장소 접근</td><td>Verified 배지</td></tr>
+<tr><td>필수</td><td>SSH 사용 시 필수</td><td>선택</td></tr>
+</tbody></table>
+<p>같은 <code>woong.pub</code>을 Key type만 Signing으로 바꿔 한 번 더 등록하면 됩니다.</p>
+<div class="cw"><pre><code>git config gpg.format ssh
+git config user.signingkey ~/.ssh/woong.pub
+git config commit.gpgsign true</code></pre></div>
+</div><div>
+<h3>커밋 서명의 원리</h3>
+<p>커밋 텍스트(<code>tree</code>, <code>parent</code>, author, 메시지)를 <code>ssh-keygen -Y sign</code>으로 서명하고, 그 결과를 커밋 안에 <code>gpgsig</code> 항목으로 넣습니다. <code>git cat-file -p HEAD</code>로 확인할 수 있습니다.</p>
+<p><code>tree</code> 해시는 모든 파일을, <code>parent</code>는 과거 이력을 묶습니다. 그래서 서명 하나가 코드 전체와 이력을 보증합니다.</p>
+<div class="note">Verified 조건: 서명이 맞고, 커밋 이메일이 그 계정의 인증된 이메일일 것. rebase나 amend를 하면 서명이 새로 만들어집니다.</div>
+</div></div>
+</div></section>
+
+<style>
+.eq{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:12px;margin-top:14px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.card h3{margin:0 0 6px;font-size:17px}
+.card pre{margin-top:6px}
+.k{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;font-size:15px;margin-top:10px}
+.k dt{font-family:"JetBrains Mono",monospace;font-weight:500;white-space:nowrap}
+.k dd{margin:0}
+</style>
+<section class="band alt sec" id="math"><div class="wrap">
+<h2>서명 원리 (Ed25519): 만들 땐 비밀이, 확인엔 공개 정보만</h2>
+<style>
+.seqbox{margin-top:16px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px clamp(8px,2vw,20px)}
+#seq{display:block;width:100%}
+#seq text{font-family:"Noto Sans KR",sans-serif}
+#seq .m{font-family:"JetBrains Mono",monospace}
+.leg{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:10px;font-size:14px}
+.leg span{display:flex;align-items:center;gap:8px}
+.sw{display:inline-block;width:22px;height:3px;border-radius:2px;flex:none}
+.sw.co{background:var(--co)}.sw.ink{background:var(--ink)}
+.leg .no{color:var(--warn);font-weight:700}
+</style>
+<div class="seqbox"><svg id="seq" role="img" aria-label="내 PC와 GitHub 사이에 오가는 데이터 순서도"></svg>
+<div class="leg"><span><i class="sw co"></i>로컬 → 서버: 공개키 A (최초 1회), 서명 (R, S)</span><span><i class="sw ink"></i>서버 → 로컬: 랜덤 메시지 M, 인증 결과</span><span class="no">절대 안 나가는 것: 개인키 a, 일회용 r, passphrase</span></div></div>
+<div class="eq">
+<div class="card"><h3>키 관계</h3><pre><code>A = a × B</code></pre><p>B를 a번 "더한" 타원곡선 위의 점. a→A는 수백 번 연산이면 끝나지만, A→a(이산로그)는 사실상 불가능합니다.</p></div>
+<div class="card"><h3>서명 만들기</h3><pre><code>r = 해시(비밀값, M)
+R = r × B
+h = 해시(R, A, M)
+S = r + h·a</code></pre><p>r이 a를 가립니다. <code>S = h·a</code>였다면 <code>a = S ÷ h</code>로 바로 드러납니다.</p></div>
+<div class="card"><h3>검증 (GitHub)</h3><pre><code>S × B == R + h × A ?
+(r + h·a)×B = R + h×A ✔</code></pre><p>×B를 거치면 숨은 r, a가 공개값 R, A로 바뀌어 비밀 없이 확인할 수 있습니다.</p></div>
+</div>
+<div class="grid2"><div>
+<dl class="k">
+<dt>a</dt><dd>개인키 (비밀)</dd>
+<dt>A</dt><dd>공개키 (GitHub에 등록)</dd>
+<dt>r / R</dt><dd>일회용 비밀값 / 그 공개 버전</dd>
+<dt>h</dt><dd>서명을 이 메시지에 묶는 해시</dd>
+<dt>(R, S)</dt><dd>전송되는 서명</dd>
+</dl>
+</div><div>
+<div class="note"><b>r 재사용은 치명적입니다.</b> S₁−S₂ = (h₁−h₂)·a 이므로 a가 계산됩니다. 그래서 Ed25519는 r을 개인키와 메시지로 계산해 매번 다르게 만듭니다.</div>
+<p style="font-size:14px;color:var(--mute)">장난감 확인 (mod 101, 안전하지 않음): B=7, a=13 → A=91, r=20 → R=39, h=5 → S=85. 85×7 ≡ 90, 39+5×91 ≡ 90 ✔</p>
+</div></div>
+</div></section>
+
+<script>
+{
+for(const w of document.querySelectorAll('.cw')){
+  const b=document.createElement('button');b.className='cp';b.type='button';b.textContent='복사';
+  b.addEventListener('click',async()=>{
+    try{await navigator.clipboard.writeText(w.querySelector('code').textContent);b.textContent='복사됨'}
+    catch(e){b.textContent='복사 실패'}
+    setTimeout(()=>{b.textContent='복사'},1400);
+  });
+  w.appendChild(b);
+}
+}
+</script>
+<script>
+{
+const s=document.getElementById('seq');
+const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const draw=()=>{
+  const W=s.clientWidth;if(!W)return;
+  const n=W<520,fs=n?13:14,lh=fs+6;
+  const x1=Math.round(W*.2),x2=Math.round(W*.8);
+  const bw=n?Math.round(W*.5):Math.min(Math.round(W*.36),270);
+  const bx=x=>Math.max(4,Math.min(W-4-bw,x-bw/2));
+  let o='<defs><marker id="hc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" style="fill:var(--co)"/></marker><marker id="hi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" style="fill:var(--ink)"/></marker></defs>';
+  const box=(x,y,title,lines,mono,strong)=>{
+    const h=30+lines.length*lh;const X=bx(x);
+    o+=`<rect x="${X}" y="${y}" width="${bw}" height="${h}" rx="10" style="fill:var(--zone);stroke:${strong?'var(--ink)':'var(--line)'};stroke-width:${strong?2:1}"/>`;
+    o+=`<text x="${X+12}" y="${y+21}" style="fill:var(--ink);font-weight:700;font-size:${fs+1}px">${esc(title)}</text>`;
+    lines.forEach((l,i)=>{const t=Array.isArray(l)?l:[l];o+=`<text class="${mono?'m':''}" x="${X+12}" y="${y+21+(i+1)*lh}" style="fill:${t[1]||'var(--ink)'};font-size:${fs}px;font-weight:${t[1]?700:400}">${esc(t[0])}</text>`});
+    return h;
+  };
+  const msg=(y,toRight,label,sub,col,dash)=>{
+    const a=toRight?x1:x2,b=toRight?x2:x1,m=(x1+x2)/2;
+    o+=`<line x1="${a}" y1="${y}" x2="${b}" y2="${y}" style="stroke:var(--${col});stroke-width:2.5${dash?';stroke-dasharray:6 5':''}" marker-end="url(#h${col==='co'?'c':'i'})"/>`;
+    o+=`<text x="${m}" y="${y-9}" text-anchor="middle" style="fill:var(--${col});font-weight:700;font-size:${fs+1}px;paint-order:stroke;stroke:var(--bg);stroke-width:4px">${esc(label)}</text>`;
+    o+=`<text x="${m}" y="${y+20}" text-anchor="middle" style="fill:var(--mute);font-size:${fs}px;paint-order:stroke;stroke:var(--bg);stroke-width:4px">${esc(sub)}</text>`;
+  };
+  let y=6;
+  const hTop=Math.max(30+2*lh,30+2*lh);
+  const lines=[];
+  const body=[];
+  body.push(()=>{box(x1,y,'내 PC',[['a  개인키 (비밀)','var(--warn)'],'A  공개키'],false,true);box(x2,y,'GitHub',['A  공개키만 보관','a는 모름'],false,true);y+=hTop+36;});
+  body.push(()=>{msg(y,true,'① 공개키 A 등록','최초 1회 · 웹에서 붙여넣기','co',true);y+=62;});
+  body.push(()=>{msg(y,false,'② 랜덤 메시지 M','접속할 때마다 새 값','ink');y+=40;});
+  body.push(()=>{y+=box(x1,y,'③ 로컬에서 서명',['r = 해시(비밀값, M)','R = r × B','h = 해시(R, A, M)',['S = r + h·a   ← a 사용','var(--warn)']],true)+42;});
+  body.push(()=>{msg(y,true,'④ 서명 (R, S) 전송','a, r은 보내지 않음','co');y+=40;});
+  body.push(()=>{y+=box(x2,y,'⑤ 공개키로 검증',['h = 해시(R, A, M)','S×B == R + h×A ?'],true)+42;});
+  body.push(()=>{msg(y,false,'⑥ 인증 성공','push · pull 진행','ink');y+=34;});
+  const start=y+hTop;
+  let pre='';
+  body.forEach(f=>f());
+  pre=`<line x1="${x1}" y1="${start}" x2="${x1}" y2="${y}" style="stroke:var(--line);stroke-width:2;stroke-dasharray:3 5"/><line x1="${x2}" y1="${start}" x2="${x2}" y2="${y}" style="stroke:var(--line);stroke-width:2;stroke-dasharray:3 5"/>`;
+  const i=o.indexOf('</defs>')+7;
+  o=o.slice(0,i)+pre+o.slice(i);
+  s.setAttribute('viewBox',`0 0 ${W} ${y}`);s.setAttribute('height',y);s.innerHTML=o;
+};
+const seqRO=new ResizeObserver(draw);seqRO.observe(s);
+draw();
+}
+</script>
+</body>
+</html>
