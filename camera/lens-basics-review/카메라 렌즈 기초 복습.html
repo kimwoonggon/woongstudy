@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>카메라 렌즈 기초 복습</title>
+<meta name="claude:search" content="스마트폰 카메라 렌즈의 기초를 복습하는 한국어 학습 페이지입니다. F값과 조리개 지름, 밝기, 초점거리와 화각, 광각과 망원의 차이, 크롭과 망원 카메라, 여러 겹 렌즈의 합성 초점거리를 슬라이더와 그림으로 직접 만져 보며 익힙니다. 스테레오 카메라로 거리를 재는 방법과 정확도도 정리되어 있습니다. 광학 노트, 카메라 공부 정리, 렌즈 원리 해설에 가깝습니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0e17);--ink:light-dark(#14161c,#e9ebf2);--soft:light-dark(#5a5f6b,#a3a9b8);--blue:light-dark(#1240e0,#5b7fff);--band:light-dark(#1240e0,#13235e);--light:light-dark(#f08a00,#ffaa33);--pale:light-dark(#eef2ff,#141b33);--line:light-dark(#d9deea,#2a3150);--sensor:light-dark(#2b2f3a,#05060a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.7 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.in{max-width:1080px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.08;margin:0 0 10px;font-weight:700}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.2;margin:0 0 14px;font-weight:700}
+h3{font-size:18px;margin:22px 0 6px;font-weight:600}
+p{margin:0 0 12px;max-width:72ch}
+strong{font-weight:700}
+code{font-size:.92em;background:var(--pale);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:10px 0 18px;font-size:15px}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{font-weight:600;background:var(--pale)}
+.note{font-size:14px;color:var(--soft)}
+.formula{font-size:18px;font-weight:600;background:var(--pale);border-radius:8px;padding:12px 16px;margin:10px 0 16px;display:inline-block}
+svg text{font-family:inherit}
+input[type=range]{width:100%;height:44px;accent-color:var(--blue)}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--light);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+.hero{background:var(--band);color:#fff}
+.hero p{color:#dfe6ff}
+.lab{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;margin-top:20px;align-items:start}
+.stage{background:var(--sensor);border-radius:12px;padding:8px}
+.ctl label{display:block;font-size:14px;color:#dfe6ff;margin-top:6px}
+.ctl .v{float:right;color:#fff;font-weight:600}
+.read{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.read div{background:rgba(255,255,255,.1);border-radius:8px;padding:8px 10px}
+.read small{display:block;font-size:13px;color:#c8d3ff}
+.read b{font-size:20px}
+.pre{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.pre button{background:transparent;color:#fff;border-color:rgba(255,255,255,.4)}
+.pre button[aria-pressed=true]{background:#fff;color:var(--band)}
+@media(max-width:760px){.lab{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="band hero">
+<div class="in">
+<h1>카메라 렌즈 기초 복습</h1>
+<p><strong>화각은 초점거리가, 밝기는 F값(초점거리 ÷ 조리개 지름)이 정합니다.</strong> 아래 그림에서 초점거리와 조리개 지름을 바꾸면 찍히는 범위와 센서 밝기가 함께 바뀝니다.</p>
+<div class="lab">
+<div class="stage">
+<svg id="hero" viewBox="0 0 680 300" width="100%" role="img" aria-label="센서, 렌즈, 화각 부채꼴과 밝기를 보여 주는 그림">
+<line x1="0" y1="150" x2="680" y2="150" stroke="#556" stroke-dasharray="2 5"/>
+<polygon id="fan" fill="#ffaa33" opacity=".18"/>
+<line id="la" stroke="#ffaa33" stroke-width="1.4"/><line id="lb" stroke="#ffaa33" stroke-width="1.4"/>
+<rect id="sen" x="52" y="120" width="14" height="60" rx="2" fill="#ffaa33"/>
+<rect x="52" y="120" width="14" height="60" rx="2" fill="none" stroke="#aab"/>
+<ellipse id="lens" cx="200" cy="150" rx="6" ry="30" fill="#5b7fff" opacity=".85"/>
+<line id="fb" y1="230" y2="230" stroke="#aab"/>
+<text id="ft" y="252" fill="#dfe6ff" font-size="14" text-anchor="middle">초점거리</text>
+<text x="59" y="104" fill="#dfe6ff" font-size="13" text-anchor="middle">센서</text>
+<text id="lt" y="104" fill="#dfe6ff" font-size="13" text-anchor="middle">렌즈</text>
+</svg>
+</div>
+<div class="ctl">
+<label for="hf">초점거리 (35mm 환산) <span class="v" id="hfv"></span></label>
+<input type="range" id="hf" min="13" max="200" step="1" value="23">
+<label for="hF">F값 <span class="v" id="hFv"></span></label>
+<input type="range" id="hF" min="1.4" max="8" step="0.1" value="1.8">
+<div class="read">
+<div><small>가로 화각</small><b id="o1"></b></div>
+<div><small>조리개 지름 (환산)</small><b id="o2"></b></div>
+<div><small>밝기 (f/1.8 대비)</small><b id="o3"></b></div>
+<div><small>가까운 카메라</small><b id="o4"></b></div>
+</div>
+<div class="pre" id="pre"></div>
+</div>
+</div>
+</div>
+</header>
+
+<style>.toc{border-bottom:1px solid var(--line);padding-block:10px}.toc .in{display:flex;gap:6px;white-space:nowrap}.toc a{flex:none;color:var(--blue);text-decoration:none;font-size:15px;padding:8px 10px;border-radius:6px}.toc a:hover{background:var(--pale)}</style>
+<nav class="toc band scroll" aria-label="목차"><div class="in">
+<a href="#sum">한눈에 정리</a><a href="#fnum">F값</a><a href="#bright">밝기와 지름</a><a href="#wide">광각과 망원</a><a href="#pros">장단점</a><a href="#crop">크롭과 망원</a><a href="#multi">여러 겹 렌즈</a><a href="#measure">S26+로 cm 측정</a><a href="#quiz">스스로 점검</a>
+</div></nav>
+
+<style>.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px}.sum div{border-top:3px solid var(--blue);padding-top:10px}.sum b{display:block;font-size:17px;margin-bottom:4px}</style>
+<section class="band" id="sum"><div class="in">
+<h2>1. 다섯 문장으로 정리합니다</h2>
+<div class="sum">
+<div><b>F값이 작을수록 밝습니다</b>F값 = 초점거리 ÷ 조리개 지름입니다. <code>/</code>는 나눗셈이라서 숫자가 작을수록 구멍이 큽니다.</div>
+<div><b>밝기는 1/F²에 비례합니다</b>f/1.8 → f/2.4로 가면 빛이 약 56%로 줄어듭니다. F값이 √2배가 될 때마다 빛은 절반(1스톱)이 됩니다.</div>
+<div><b>광각의 '광'은 넓을 광(廣)입니다</b>광각은 화각이 넓다는 뜻이고, 빛(光)과는 관계없습니다.</div>
+<div><b>초점거리가 짧을수록 넓게 찍힙니다</b>센서 크기가 같을 때 렌즈가 센서에 가까우면 받아들이는 각도가 커집니다.</div>
+<div><b>크롭은 픽셀을 늘려 주지 않습니다</b>광각 사진 가운데를 잘라 키우면 거칠어집니다. 망원은 처음부터 센서 전체를 좁은 장면에 씁니다.</div>
+</div>
+</div></section>
+
+<style>#fnum{background:var(--pale)}</style>
+<section class="band" id="fnum"><div class="in">
+<h2>2. F값은 숫자가 커질수록 구멍이 작아집니다</h2>
+<p>F값(f-number, 조리개값)은 렌즈 초점거리를 조리개 구멍(입사동) 지름으로 나눈 값입니다. 초점거리가 18mm라면 f/1.8의 구멍 지름은 18 ÷ 1.8 = 10mm이고, f/2.4는 18 ÷ 2.4 = 7.5mm입니다. 피자 한 판을 1.8명이 나누면 2.4명이 나눌 때보다 한 사람 몫이 큰 것과 같습니다.</p>
+<div class="scroll"><svg viewBox="0 0 680 230" width="100%" style="max-width:760px" role="img" aria-label="f/1.8, f/2.2, f/2.4, f/4 조리개 구멍 크기 비교">
+<g id="aps"></g>
+</svg></div>
+<p class="note">같은 초점거리를 가정하고 구멍 지름을 1/F값에 비례하게 그렸습니다. 실제 S26+ 세 카메라는 초점거리가 서로 다릅니다.</p>
+<h3>S26+ 후면 카메라의 F값과 빛의 양</h3>
+<table class="stack"><thead><tr><th>카메라</th><th>화소</th><th>F값</th><th>광각 대비 빛의 양</th></tr></thead><tbody>
+<tr><td>광각(메인)</td><td>50MP</td><td>f/1.8</td><td>1배</td></tr>
+<tr><td>초광각</td><td>12MP</td><td>f/2.2</td><td>약 0.67배 = (1.8/2.2)²</td></tr>
+<tr><td>3배 망원</td><td>10MP</td><td>f/2.4</td><td>약 0.56배 = (1.8/2.4)²</td></tr>
+</tbody></table>
+<h3>표준 F값이 1.4 → 2 → 2.8 → 4 → 5.6인 이유</h3>
+<p>빛의 양은 구멍 면적, 즉 지름²에 비례합니다. 그래서 F값이 √2배(약 1.4배)가 되면 면적이 절반이 되고 빛도 절반이 됩니다. 이 한 단계를 1스톱이라고 부릅니다. f/1.8과 f/2.4의 차이는 1스톱보다 조금 작습니다.</p>
+<h3>F값은 배경 흐림에도 영향을 줍니다</h3>
+<p>F값이 작을수록 피사계 심도(초점이 맞아 보이는 거리 범위)가 얕아집니다. 다만 폰은 센서가 작고 초점거리가 짧아서, f/1.8이라도 DSLR의 f/1.8만큼 배경이 흐려지지 않습니다. 인물 모드의 배경 흐림은 대부분 소프트웨어 처리입니다.</p>
+</div></section>
+
+<section class="band" id="bright"><div class="in">
+<h2>3. 조리개가 크면 같은 점에서 나온 빛줄기를 더 많이 모읍니다</h2>
+<p>똑같은 빛이 여러 번 꽂히는 것이 아닙니다. 물체의 한 점은 빛을 사방으로 내보냅니다. 조리개가 크면 그중 더 넓은 원뿔의 빛줄기가 통과하고, 렌즈가 이 빛줄기들을 센서의 같은 한 점에 모읍니다. 서로 다른 방향으로 나간 서로 다른 광자가 한 점에 함께 모여서 밝아집니다.</p>
+<div class="scroll"><svg viewBox="0 0 680 330" width="100%" style="max-width:760px" role="img" aria-label="작은 조리개와 큰 조리개를 통과하는 빛 원뿔 비교" id="cone"></svg></div>
+<h3>지름과 초점거리가 함께 밝기를 정합니다</h3>
+<p>지름이 2배가 되면 들어오는 빛은 4배(지름²)가 됩니다. 반대로 초점거리가 2배가 되면 센서에 맺힌 상이 가로·세로 2배 커져서, 같은 빛이 4배 넓은 면적에 펼쳐집니다. 두 효과를 합치면 상의 밝기는 (지름 ÷ 초점거리)² = 1/F²에 비례합니다.</p>
+<div class="formula">밝기 ∝ (지름 / 초점거리)² = 1 / F²</div>
+<table class="stack"><thead><tr><th>바꾼 것</th><th>상의 크기</th><th>상의 밝기</th><th>이유</th></tr></thead><tbody>
+<tr><td>지름만 키움</td><td>그대로</td><td>밝아짐</td><td>입구가 넓어져 빛을 더 받음</td></tr>
+<tr><td>초점거리만 늘림</td><td>커짐</td><td>어두워짐</td><td>같은 빛이 넓게 펼쳐짐(프로젝터 화면을 키우는 것과 같음)</td></tr>
+<tr><td>둘 다 같은 비율로 키움</td><td>커짐</td><td>그대로</td><td>F값이 같아서 두 효과가 상쇄됨</td></tr>
+</tbody></table>
+<p>그래서 S26+ 망원 카메라는 실제 구멍 지름이 광각보다 클 수도 있지만 사진은 더 어둡습니다. 초점거리가 훨씬 길어서 F값이 f/2.4로 크기 때문입니다.</p>
+<h3>초점이 어긋나면 이 원뿔이 번짐이 됩니다</h3>
+<p>초점이 맞지 않으면 원뿔의 빛줄기가 한 점에 모이지 못하고 작은 원으로 퍼집니다. 원뿔이 넓을수록(조리개가 클수록) 원도 커집니다. F값이 작을수록 배경이 더 흐려지는 이유가 이것입니다.</p>
+<h3>사진 전체 밝기는 셔터 속도와 ISO까지 합쳐서 정해집니다</h3>
+<p>F값은 센서에 닿는 빛의 세기를 정합니다. 그 세기를 얼마나 오래 받는지가 셔터 속도이고, 받은 신호를 얼마나 증폭하는지가 ISO입니다. 폰은 F값이 고정이라서 어두운 곳에서는 셔터를 길게 하거나(흔들림 증가) ISO를 올립니다(노이즈 증가).</p>
+</div></section>
+
+<style>#wide{background:var(--pale)}</style>
+<section class="band" id="wide"><div class="in">
+<h2>4. 광각과 망원을 가르는 기준은 초점거리입니다</h2>
+<p>광각(廣角)은 넓은 각도, 즉 화각(찍히는 범위의 각도)이 넓다는 뜻입니다. 세 카메라의 차이가 바로 초점거리입니다. 초점거리가 짧으면 화각이 넓고, 길면 화각이 좁아져 멀리 있는 것이 크게 찍힙니다.</p>
+<h3>창문에 얼굴을 대는 것과 같은 원리입니다</h3>
+<p>창문 크기를 센서, 눈을 렌즈 중심, 눈과 창문 사이 거리를 초점거리라고 생각하면 됩니다. 창문에 얼굴을 바짝 대면 바깥이 넓게 보이고, 멀리 물러나면 창틀 안에 좁은 부분만 보입니다. 창문 크기는 그대로인데 거리만 바뀌어 보이는 각도가 달라집니다.</p>
+<div class="scroll"><svg viewBox="0 0 680 420" width="100%" style="max-width:760px" role="img" aria-label="초점거리가 짧을 때와 길 때의 화각 비교" id="fov"></svg></div>
+<div class="formula">화각 = 2 × arctan(센서 폭 ÷ 2 ÷ 초점거리)</div>
+<p>35mm 풀프레임 센서(가로 36mm) 기준 가로 화각입니다.</p>
+<table class="stack"><thead><tr><th>초점거리 (환산)</th><th>가로 화각</th><th>해당 카메라</th></tr></thead><tbody>
+<tr><td>13mm</td><td>약 108°</td><td>S26+ 초광각 (추정)</td></tr>
+<tr><td>23~24mm</td><td>약 74~76°</td><td>S26+ 광각(메인)</td></tr>
+<tr><td>69mm</td><td>약 29°</td><td>S26+ 3배 망원 (추정)</td></tr>
+<tr><td>200mm</td><td>약 10°</td><td>S26+에는 없음 (애니메이션의 문 사진)</td></tr>
+</tbody></table>
+<p class="note">사양표의 '약 120°'처럼 큰 숫자는 대각선 화각이라서 이 표의 가로 화각보다 큽니다. 초광각 13mm와 망원 69mm는 메인 23mm와 일반적인 S 시리즈 사양으로 계산한 추정치입니다.</p>
+<h3>폰 사양의 mm는 35mm 환산값입니다</h3>
+<p>폰 렌즈의 실제 초점거리는 몇 mm에 불과합니다. 센서가 작기 때문입니다. 센서가 작으면 가운데만 담겨 화각이 좁아지므로, 제조사는 "풀프레임 카메라라면 몇 mm 렌즈와 같은 화각인지"로 바꾼 환산 초점거리를 표기합니다. 정확히 말하면 화각은 '센서 폭 ÷ 초점거리' 비율 하나로 정해집니다.</p>
+<h3>줌 렌즈와 폰은 조절 방식이 다릅니다</h3>
+<p>DSLR·미러리스의 줌 렌즈는 렌즈 그룹이 움직여 초점거리 자체를 연속으로 바꿉니다. 반대로 스마트폰은 카메라마다 초점거리가 고정이라서 배율에 따라 카메라를 바꿔 쓰고, 그 사이 배율은 디지털 줌으로 채웁니다.</p>
+</div></section>
+
+<section class="band" id="pros"><div class="in">
+<h2>5. 초점거리가 짧으면 넓게, 길면 세밀하게 찍힙니다</h2>
+<div class="scroll"><table><thead><tr><th>기준</th><th>짧음 (초광각·광각)</th><th>김 (망원)</th></tr></thead><tbody>
+<tr><td>담기는 범위</td><td>넓음. 풍경, 실내, 단체 사진</td><td>좁음. 멀리 있는 피사체를 크게</td></tr>
+<tr><td>왜곡</td><td>가장자리 배럴 왜곡이 큼. 가까운 얼굴은 코가 커 보임</td><td>왜곡이 적음. 인물 얼굴이 자연스러움</td></tr>
+<tr><td>원근감</td><td>앞뒤 거리감이 과장됨</td><td>배경이 압축되어 가까이 붙어 보임</td></tr>
+<tr><td>손떨림 영향</td><td>적음</td><td>큼</td></tr>
+<tr><td>밝기 (S26+)</td><td>광각 f/1.8 가장 밝음, 초광각 f/2.2</td><td>f/2.4로 가장 어두움</td></tr>
+<tr><td>배경 흐림</td><td>적음</td><td>같은 F값이면 더 많이 흐려짐</td></tr>
+<tr><td>화소당 담기는 각도</td><td>큼. 같은 물체가 적은 픽셀로 찍힘</td><td>작음. 같은 물체를 많은 픽셀로 세밀하게</td></tr>
+</tbody></table></div>
+<p>측정 목적이라면 화소당 각도와 왜곡이 가장 중요합니다. 망원은 화소 하나가 담당하는 각도가 작아서 분해능이 좋습니다. 초광각은 왜곡이 커서 캘리브레이션으로 왜곡 계수를 먼저 구해 보정해야 합니다. S26+에서는 밝기, 해상도, 왜곡의 균형이 가장 좋은 광각(메인) 카메라가 무난해 보입니다.</p>
+</div></section>
+
+<style>#crop{background:var(--pale)}</style>
+<section class="band" id="crop"><div class="in">
+<h2>6. 광각 사진 가운데를 자르면 거칠어질 수밖에 없습니다</h2>
+<p>같은 자리에서 찍으면 망원은 광각 사진의 가운데 일부만 담습니다. 광각 사진의 그 가운데 부분은 원래 센서의 작은 일부에만 찍혀 있었습니다. 그래서 잘라 키우면 적은 픽셀이 크게 늘어나 모자이크처럼 깨집니다. 망원은 같은 장면을 처음부터 센서 전체로 담기 때문에 선명합니다.</p>
+<div class="scroll"><svg viewBox="0 0 680 270" width="100%" style="max-width:760px" role="img" aria-label="같은 물체가 광각 크롭에서는 적은 픽셀로, 망원에서는 많은 픽셀로 찍히는 비교" id="grid"></svg></div>
+<h3>모눈종이로 생각하면 쉽습니다</h3>
+<p>센서는 칸 수가 고정된 모눈종이입니다. 광각은 모눈종이 한 장으로 농장 전체를 덮어서 문 하나에 몇 칸밖에 돌아가지 않습니다. 망원은 같은 모눈종이로 문 주변만 덮어서 문에 훨씬 많은 칸이 쓰입니다. 빛이 더 오는 것이 아닙니다. 오히려 망원은 f/2.4라서 픽셀당 빛은 광각의 약 56%입니다.</p>
+<table class="stack"><thead><tr><th>카메라</th><th>사진 해상도</th><th>같은 거리의 문 크기</th><th>문에 쓰이는 픽셀</th></tr></thead><tbody>
+<tr><td>광각</td><td>약 12MP</td><td>1배</td><td>1</td></tr>
+<tr><td>3배 망원</td><td>약 10MP</td><td>가로·세로 3배</td><td>약 7.5 = 3² × 10/12</td></tr>
+</tbody></table>
+<p class="note">광각 12MP 저장을 기준으로 한 추정입니다. 50MP 모드로 찍으면 차이가 줄어듭니다.</p>
+<h3>덜 거칠게 만드는 방법</h3>
+<ul>
+<li><strong>50MP 모드</strong>: 원본 픽셀이 약 4배라서 가운데 2배 정도까지 잘라도 12MP 품질이 유지됩니다. 삼성이 2배 줌을 '광학 품질'이라고 부르는 이유로 보입니다.</li>
+<li><strong>망원 카메라</strong>: 3배 이상은 크롭보다 망원이 디테일이 좋습니다.</li>
+<li><strong>가까이 가서 촬영</strong>: 물체가 화면을 크게 채우면 크롭할 필요가 줄어듭니다.</li>
+<li><strong>AI 업스케일 주의</strong>: 그럴듯한 디테일을 추정해 그리는 것이라 실제 정보가 아닙니다. 측정용 사진에는 쓰면 안 됩니다.</li>
+</ul>
+</div></section>
+
+<section class="band" id="multi"><div class="in">
+<h2>7. 여러 겹 렌즈는 가상의 단렌즈 한 장처럼 동작합니다</h2>
+<p>평행하게 들어온 광선을 앞으로, 나간 광선을 뒤로 연장하면 두 선이 한 곳에서 만납니다. 그 위치에 렌즈 한 장만 있었어도 광선은 똑같이 꺾였을 것입니다. 이 가상 단렌즈에서 초점까지의 거리가 합성 초점거리(유효 초점거리, EFL)입니다. 렌즈 사이 간격을 바꾸면 합성 초점거리가 바뀝니다.</p>
+<div class="scroll"><svg viewBox="0 0 680 240" width="100%" style="max-width:760px" role="img" aria-label="볼록렌즈 두 장의 간격에 따른 합성 초점거리">
+<line x1="20" y1="120" x2="660" y2="120" stroke="var(--soft)" stroke-width=".6" stroke-dasharray="2 4"/>
+<ellipse cx="120" cy="120" rx="6" ry="60" fill="var(--blue)" opacity=".75"/>
+<ellipse id="l2" cx="200" cy="120" rx="6" ry="60" fill="var(--blue)" opacity=".75"/>
+<line id="hp" y1="55" y2="185" stroke="#7f77dd" stroke-width="1.6" stroke-dasharray="5 4"/>
+<g fill="none" stroke="var(--light)" stroke-width="1.3"><polyline id="r1"/><polyline id="r2"/></g>
+<g fill="none" stroke="var(--light)" stroke-width=".9" stroke-dasharray="3 3" opacity=".7"><polyline id="e1"/><polyline id="e2"/></g>
+<circle id="fp" cy="120" r="4" fill="#d85a30"/>
+<line id="mb" y1="200" y2="200" stroke="var(--soft)"/>
+<text id="mbt" y="218" font-size="13" fill="var(--soft)" text-anchor="middle">합성 초점거리</text>
+<text x="120" y="44" font-size="13" fill="var(--soft)" text-anchor="middle">렌즈 1</text>
+<text id="l2t" x="200" y="44" font-size="13" fill="var(--soft)" text-anchor="middle">렌즈 2</text>
+<text id="ht" y="30" font-size="13" fill="#7f77dd" text-anchor="middle">가상 단렌즈</text>
+</svg></div>
+<label for="md" style="display:flex;gap:12px;align-items:center;max-width:760px"><span style="flex:none">렌즈 간격</span><input type="range" id="md" min="0" max="16" step="0.5" value="8"><span id="mo" style="flex:none;font-weight:600"></span></label>
+<p class="note">두 렌즈 모두 초점거리 20mm로 가정했습니다.</p>
+<div class="formula">1/f = 1/f₁ + 1/f₂ − d / (f₁·f₂)</div>
+<h3>렌즈를 여러 겹 쓰는 이유</h3>
+<ol>
+<li><strong>줌</strong>: 렌즈 그룹 간격을 움직여 합성 초점거리를 바꿉니다(예: 24-70mm 줌 렌즈).</li>
+<li><strong>수차 보정</strong>: 렌즈 한 장은 색마다 초점이 어긋나고(색수차) 가장자리가 흐려지거나 휩니다. 성질이 다른 렌즈를 겹쳐 오차를 상쇄합니다. 폰 카메라도 6~8장을 쌓는 것으로 알려져 있습니다.</li>
+<li><strong>길이 줄이기(망원 설계)</strong>: 볼록렌즈 뒤에 오목렌즈를 두면 가상 단렌즈가 앞쪽으로 이동해서, 초점거리는 길지만 경통은 짧은 렌즈를 만들 수 있습니다.</li>
+</ol>
+<p>S26+의 세 카메라는 각각 합성 초점거리가 고정된 렌즈 묶음입니다. 렌즈 묶음이 조금 앞뒤로 움직이는 것은 AF(자동 초점) 동작입니다. AF로 렌즈가 움직이면 픽셀 단위 초점거리도 미세하게 바뀌므로, 측정할 때는 초점을 고정하는 편이 좋습니다.</p>
+</div></section>
+
+<style>#measure{background:var(--pale)}</style>
+<section class="band" id="measure"><div class="in">
+<h2>8. S26+ 후면 카메라로 스테레오 측정은 가능하지만 cm 정밀도는 어렵습니다</h2>
+<h3>스테레오에 불리한 이유</h3>
+<ul>
+<li><strong>화각과 해상도가 다릅니다</strong>: 광각과 초광각 영상을 같은 크기로 맞춘 뒤에야 정합(matching)할 수 있습니다.</li>
+<li><strong>기선이 짧습니다</strong>: 렌즈 간격은 1~2cm로 보입니다(추정).</li>
+<li><strong>캘리브레이션이 고정되지 않습니다</strong>: OIS(광학식 손떨림 보정)와 AF가 렌즈 위치를 바꿉니다.</li>
+<li><strong>동시 스트림 지원이 불확실합니다</strong>: Android의 multi-camera API(<code>LOGICAL_MULTI_CAMERA</code>)로 물리 카메라 두 대를 열 수 있는지는 제조사 구현에 달려 있습니다. <code>SENSOR_SYNC_TYPE</code>이 <code>APPROXIMATE</code>이면 셔터 동기화가 없습니다. S26+ 지원 여부는 기기에서 직접 확인해야 합니다.</li>
+</ul>
+<h3>거리별 깊이 오차 (추정)</h3>
+<p>Δz ≈ z² · Δd / (f · B). 기선 B = 1.5cm, 초점거리 약 1,150px, 정합 오차 Δd = 0.25px로 가정했습니다.</p>
+<div id="err" style="max-width:760px"></div>
+<h3>목적별로 더 나은 방법</h3>
+<table class="stack"><thead><tr><th>방법</th><th>정확도</th><th>난이도</th><th>비고</th></tr></thead><tbody>
+<tr><td>기준 물체(카드, 자)를 같은 평면에 두고 1대로 촬영</td><td>mm~수 mm</td><td>낮음</td><td>평평한 물체 크기에 가장 정확</td></tr>
+<tr><td>1대로 위치를 옮겨 가며 촬영(모션 스테레오, 사진측량)</td><td>수 mm~1cm</td><td>중간</td><td>기선을 10cm 이상으로 늘릴 수 있음</td></tr>
+<tr><td>ARCore Depth API</td><td>1~수 cm</td><td>중간</td><td>공식 지원 기기 여부 확인 필요</td></tr>
+<tr><td>후면 카메라 2대 스테레오</td><td>0.5cm~수 cm</td><td>높음</td><td>학습·실험 목적</td></tr>
+<tr><td>전용 스테레오 카메라(OAK-D, ZED 등)</td><td>근거리 mm~cm</td><td>중간</td><td>캘리브레이션·동기화 완료</td></tr>
+</tbody></table>
+<h3>측정용 촬영 요령</h3>
+<ul>
+<li>물체가 화면을 크게 채우도록 가까이 찍습니다. 픽셀당 실제 길이가 작아집니다.</li>
+<li>초점을 고정하고, 「프로」 모드에서 RAW(DNG)나 원본 해상도로 찍습니다. AI 업스케일·보정은 가장자리 위치를 바꿀 수 있습니다.</li>
+<li>왜곡이 큰 초광각은 피하고, 쓸 때는 캘리브레이션으로 왜곡을 먼저 보정합니다.</li>
+<li>F값 차이로 카메라마다 노출과 노이즈가 달라서 스테레오 정합 오차가 생길 수 있습니다.</li>
+</ul>
+</div></section>
+
+<style>details{border-bottom:1px solid var(--line);padding:10px 0;max-width:760px}summary{cursor:pointer;font-weight:600;min-height:32px}details p{margin:8px 0 0}</style>
+<section class="band" id="quiz"><div class="in">
+<h2>9. 스스로 점검합니다</h2>
+<p class="note">질문을 누르면 답이 펼쳐집니다.</p>
+<div id="qa"></div>
+</div></section>
+
+<footer class="band" style="border-top:1px solid var(--line)"><div class="in note">S26+ 카메라 수치는 공개 사양과 리뷰 기준이며, '추정'이라고 적은 값은 계산으로 구한 근사치입니다.</div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const NS='http://www.w3.org/2000/svg';
+/* hero */
+const presets=[['S26+ 초광각',13,2.2],['S26+ 광각',23,1.8],['S26+ 망원',69,2.4],['애니메이션 200mm',200,4]];
+$('pre').innerHTML=presets.map((p,i)=>`<button type="button" data-i="${i}" aria-pressed="false">${p[0]}</button>`).join('');
+const k=30/18,ax=150,sx=59;
+function hero(){
+const f=+$('hf').value,F=+$('hF').value,D=f/F;
+const lx=sx+f*k,slope=30/(f*k),far=680,dy=slope*(far-lx);
+$('lens').setAttribute('cx',lx);$('lens').setAttribute('ry',Math.max(4,Math.min(70,D/2*k)));
+$('la').setAttribute('x1',sx);$('la').setAttribute('y1',ax-30);$('la').setAttribute('x2',far);$('la').setAttribute('y2',ax+dy);
+$('lb').setAttribute('x1',sx);$('lb').setAttribute('y1',ax+30);$('lb').setAttribute('x2',far);$('lb').setAttribute('y2',ax-dy);
+$('fan').setAttribute('points',`${lx},${ax} ${far},${ax-dy} ${far},${ax+dy}`);
+const b=(1.8/F)**2;$('sen').setAttribute('opacity',Math.max(.08,Math.min(1,b)));
+$('fb').setAttribute('x1',sx);$('fb').setAttribute('x2',lx);$('ft').setAttribute('x',(sx+lx)/2);
+$('lt').setAttribute('x',lx);$('lt').style.opacity=lx-sx<40?0:1;
+const ang=2*Math.atan(18/f)*180/Math.PI;
+$('hfv').textContent=f+'mm';$('hFv').textContent='f/'+F.toFixed(1);
+$('o1').textContent=ang.toFixed(0)+'°';$('o2').textContent=D.toFixed(1)+'mm';
+$('o3').textContent=b.toFixed(2)+'배';
+$('o4').textContent=f<18?'초광각':f<45?'광각':f<120?'3배 망원':'S26+에 없음';
+document.querySelectorAll('#pre button').forEach(bt=>{const p=presets[bt.dataset.i];bt.setAttribute('aria-pressed',p[1]==f&&Math.abs(p[2]-F)<.05)});
+}
+$('hf').addEventListener('input',hero);$('hF').addEventListener('input',hero);
+$('pre').addEventListener('click',e=>{const bt=e.target.closest('button');if(!bt)return;const p=presets[bt.dataset.i];$('hf').value=p[1];$('hF').value=p[2];hero()});
+hero();
+/* apertures */
+$('aps').innerHTML=[[1.8,'광각','빛 100%'],[2.2,'초광각','빛 약 67%'],[2.4,'망원','빛 약 56%'],[4,'비교용','빛 약 20%']].map((a,i)=>{const x=110+i*150,r=90/a[0];return `<circle cx="${x}" cy="80" r="60" fill="var(--line)"/><circle cx="${x}" cy="80" r="${r}" fill="var(--light)"/><text x="${x}" y="168" text-anchor="middle" font-size="16" font-weight="600" fill="var(--ink)">f/${a[0]}</text><text x="${x}" y="188" text-anchor="middle" font-size="13" fill="var(--soft)">${a[1]}</text><text x="${x}" y="206" text-anchor="middle" font-size="13" fill="var(--soft)">${a[2]}</text>`}).join('');
+/* cone */
+function cone(cy,hs,stop,title){
+const rays=hs.map(h=>`<polyline points="60,${cy} 300,${cy+h} 540,${cy}" fill="none" stroke="var(--light)" stroke-width="1.3"/>`).join('');
+const blocked=stop>0?[-45,-30,30,45].map(h=>`<line x1="60" y1="${cy}" x2="294" y2="${cy+h}" stroke="var(--line)" stroke-width="1"/>`).join(''):'';
+const st=`<rect x="294" y="${cy-60}" width="12" height="${60-stop-18}" fill="var(--soft)"/><rect x="294" y="${cy+stop+18}" width="12" height="${60-stop-18}" fill="var(--soft)"/>`;
+return `<text x="40" y="${cy-72}" font-size="15" font-weight="600" fill="var(--ink)">${title}</text>${blocked}${rays}${stop>=0?st:''}<ellipse cx="300" cy="${cy}" rx="4" ry="${Math.max(...hs)+4}" fill="var(--blue)" opacity=".8"/><circle cx="60" cy="${cy}" r="4" fill="#d85a30"/><circle cx="540" cy="${cy}" r="${hs.length>3?5.5:4}" fill="var(--light)"/><text x="60" y="${cy+30}" text-anchor="middle" font-size="13" fill="var(--soft)">물체의 한 점</text><text x="556" y="${cy+5}" font-size="13" fill="var(--soft)">빛줄기 ${hs.length}개</text>`;
+}
+$('cone').innerHTML=cone(95,[-15,0,15],0,'작은 조리개: 좁은 원뿔만 통과')+cone(255,[-45,-30,-15,0,15,30,45],27,'큰 조리개: 넓은 원뿔이 통과');
+/* fov */
+function fov(cy,f,title,sub){
+const lx=80+f,s=20/f,dy=s*(600-lx);
+return `<text x="40" y="${cy-80}" font-size="15" font-weight="600" fill="var(--ink)">${title}</text><text x="40" y="${cy-60}" font-size="13" fill="var(--soft)">${sub}</text><polygon points="${lx},${cy} 600,${cy-dy} 600,${cy+dy}" fill="var(--light)" opacity=".2"/><line x1="80" y1="${cy-20}" x2="600" y2="${cy+dy}" stroke="var(--light)"/><line x1="80" y1="${cy+20}" x2="600" y2="${cy-dy}" stroke="var(--light)"/><rect x="74" y="${cy-20}" width="12" height="40" rx="2" fill="var(--soft)"/><ellipse cx="${lx}" cy="${cy}" rx="5" ry="26" fill="var(--blue)" opacity=".8"/><line x1="80" y1="${cy+50}" x2="${lx}" y2="${cy+50}" stroke="var(--soft)"/><text x="${80+f/2}" y="${cy+68}" text-anchor="middle" font-size="13" fill="var(--soft)">초점거리</text>`;
+}
+$('fov').innerHTML=`<defs><clipPath id="cp"><rect x="0" y="0" width="610" height="420"/></clipPath></defs><g clip-path="url(#cp)">`+fov(120,40,'초점거리 짧음: 화각 넓음','창문에 얼굴을 바짝 댄 상태')+fov(320,160,'초점거리 김: 화각 좁음','창문에서 물러난 상태')+`</g>`;
+/* grid */
+function cells(x0,y0,n,size,label,sub){
+let s='';const c=size/n;
+for(let i=0;i<n;i++)for(let j=0;j<n;j++){const door=i>n*.2&&i<n*.8&&j>n*.15;s+=`<rect x="${x0+i*c}" y="${y0+j*c}" width="${c}" height="${c}" fill="${door?'var(--blue)':'var(--line)'}" opacity="${door?.35+.4*((i+j)%2):1}" stroke="var(--bg)" stroke-width=".6"/>`}
+return s+`<text x="${x0+size/2}" y="${y0+size+22}" text-anchor="middle" font-size="14" font-weight="600" fill="var(--ink)">${label}</text><text x="${x0+size/2}" y="${y0+size+40}" text-anchor="middle" font-size="13" fill="var(--soft)">${sub}</text>`;
+}
+$('grid').innerHTML=cells(70,20,6,190,'광각 사진 가운데를 자름','문에 몇 칸만 쓰임 → 거침')+cells(420,20,18,190,'3배 망원으로 찍음','문에 많은 칸이 쓰임 → 선명');
+/* multi */
+const S=10,x1=120,mx=120,h0=50,f1=200,f2=200;
+const P=a=>a.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+function multi(){
+const dm=+$('md').value,d=dm*S,x2=x1+d,u1=-h0/f1,h1=h0+u1*d,u2=u1-h1/f2,xF=x2-h1/u2,xH=x2+(h0-h1)/u2,f=xF-xH,end=Math.min(660,xF+60);
+for(const s of[1,-1]){const y=v=>mx-s*v;
+$(s>0?'r1':'r2').setAttribute('points',P([[20,y(h0)],[x1,y(h0)],[x2,y(h1)],[end,y(h1+u2*(end-x2))]]));
+$(s>0?'e1':'e2').setAttribute('points',P([[x1,y(h0)],[xH,y(h0)],[x2,y(h1)]]));}
+$('l2').setAttribute('cx',x2);$('l2t').setAttribute('x',x2);$('l2t').style.opacity=d<40?0:1;
+$('hp').setAttribute('x1',xH);$('hp').setAttribute('x2',xH);$('ht').setAttribute('x',xH);
+$('fp').setAttribute('cx',xF);$('mb').setAttribute('x1',xH);$('mb').setAttribute('x2',xF);$('mbt').setAttribute('x',(xH+xF)/2);
+$('mo').textContent=dm.toFixed(1)+'mm → 합성 '+(f/S).toFixed(1)+'mm';
+}
+$('md').addEventListener('input',multi);multi();
+/* error bars */
+const errs=[['30cm',0.13,'0.5cm 이상'],['50cm',0.36,'1cm 안팎'],['1m',1.4,'수 cm'],['2m',5.8,'cm 측정 사실상 불가']];
+$('err').innerHTML=errs.map(e=>`<div style="display:grid;grid-template-columns:56px minmax(0,1fr);gap:10px;align-items:center;margin:6px 0"><b>${e[0]}</b><div><div style="height:22px;width:${Math.max(3,e[1]/5.8*100)}%;background:var(--light);border-radius:4px"></div><span class="note">이론 약 ${e[1]}cm · 실제 예상 ${e[2]}</span></div></div>`).join('');
+/* quiz */
+const qs=[
+['f/1.8과 f/2.4 중 구멍이 큰 쪽은?','f/1.8입니다. F값 = 초점거리 ÷ 지름이라서, 나누는 수가 작을수록 지름이 큽니다.'],
+['f/1.8 대비 f/2.4의 빛의 양은?','약 0.56배입니다. (1.8 ÷ 2.4)² ≈ 0.56으로 계산합니다.'],
+['광각의 \'광\'은 무슨 뜻인가요?','넓을 광(廣)입니다. 화각이 넓다는 뜻이고 빛(光)과는 관계없습니다.'],
+['센서 크기가 같을 때 초점거리를 줄이면 화각은?','넓어집니다. 화각 = 2 × arctan(센서 폭 ÷ 2 ÷ 초점거리)에서 분모가 작아지기 때문입니다.'],
+['지름과 초점거리를 둘 다 2배로 키우면 밝기는?','그대로입니다. 빛은 4배 들어오지만 상의 면적도 4배가 되어 상쇄됩니다. F값이 같기 때문입니다.'],
+['조리개를 키우면 왜 밝아지나요?','물체의 한 점에서 사방으로 나간 빛 중 더 넓은 원뿔이 통과하고, 렌즈가 그 빛줄기들을 센서의 같은 한 점에 모으기 때문입니다.'],
+['광각 사진 가운데를 잘라 키우면 망원 사진과 무엇이 다른가요?','구도는 같지만 디테일이 적습니다. 그 부분이 원래 적은 픽셀로 찍혀 있었기 때문입니다.'],
+['망원이 더 선명한 것은 빛이 더 와서인가요?','아닙니다. 센서 전체 픽셀을 좁은 장면에 써서 같은 물체에 픽셀이 많이 쓰이기 때문입니다. 빛은 f/2.4라서 오히려 적습니다.'],
+['렌즈 두 장 사이 간격을 벌리면 합성 초점거리는? (볼록 20mm 두 장)','길어집니다. 간격 0mm에서 10mm, 16mm에서 약 16.7mm가 됩니다.'],
+['S26+ 후면 카메라 스테레오로 2m 거리를 cm 단위로 잴 수 있나요?','어렵습니다. 기선이 짧아 이론 오차만 약 6cm이고, OIS·AF 때문에 실제 오차는 더 큽니다.']
+];
+$('qa').innerHTML=qs.map(q=>`<details><summary>${q[0]}</summary><p>${q[1]}</p></details>`).join('');
+}
+</script>
+</body>
+</html>
